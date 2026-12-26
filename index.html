@@ -2041,7 +2041,7 @@ async function openDetails(item) {
 
     <div class="player-box" id="playerBox" hidden>
       <div class="player-head">
-        <strong>SUIII VIP MULTI-SERVER STREAM PLAYER</strong>
+        <strong>PUSH2PLAY WATCH PAGE</strong>
         <span style="color:var(--gold);font-size:.85rem;font-weight:800;">PRO EMBED ENGINE · by ${mgTag()}</span>
       </div>
       
@@ -2049,7 +2049,7 @@ async function openDetails(item) {
 
       <!-- AUDIO SELECTION BAR (ORIGINAL IS FIRST AND DEFAULT) -->
       <div class="audio-bar">
-        <label>SELECT AUDIO / DUBBING:</label>
+        <label>AUDIO / DUBBING:</label>
         <button class="audio-btn active" data-lang="original">⚡ Original / Universal (All Servers)</button>
         <button class="audio-btn" data-lang="hindi">🇮🇳 Hindi Dubbed (VIP)</button>
         <button class="audio-btn" data-lang="dual">🌐 Dual Audio</button>
@@ -2270,80 +2270,36 @@ function playPlayerIntro(item, area, quick) {
   return { release() { loaded = true; if (minDone) finish(); }, kill() { finished = true; timers.forEach(clearTimeout); } };
 }
 function renderServers(item) {
-  const id = item.tmdbId || item.externalId || "10874608";
-  const isMovie = item.type === "movie";
+  // Push2Play watch pages are not direct video URLs. Only verified page mappings belong here.
+  const watchPages = {
+    "movie:avengers: doomsday": "https://push2play.st/watch/movie-avengers-doomsday-3gky6voq"
+  };
+  const key = item.type + ":" + String(item.title || item.name || "").trim().toLowerCase();
+  const page = watchPages[key];
   saveProgress(item);
-  const vip = (n, mv, tvf) => ({ name: "SUIII VIP " + String(n).padStart(2, "0"), url: () => isMovie ? mv : tvf() });
-  const SE = () => currentSeason, EP = () => currentEpisode;
-  const SERVERS = [
-    vip(1, `https://www.2embed.cc/embed/${id}`, () => `https://www.2embed.cc/embedtv/${id}&s=${SE()}&e=${EP()}`),
-    vip(2, `https://vidsrc.me/embed/movie?tmdb=${id}`, () => `https://vidsrc.me/embed/tv?tmdb=${id}&season=${SE()}&episode=${EP()}`),
-    vip(3, `https://vidking.net/embed/movie/${id}`, () => `https://vidking.net/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(4, `https://videasy.net/embed/movie/${id}`, () => `https://videasy.net/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(5, `https://cinemaos.tec/embed/movie/${id}`, () => `https://cinemaos.tec/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(6, `https://vidsrc.ru/embed/movie/${id}`, () => `https://vidsrc.ru/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(7, `https://vidsrc.su/embed/movie/${id}`, () => `https://vidsrc.su/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(8, `https://multiembed.mov/directstream.php?video_id=${id}&tmdb=1`, () => `https://multiembed.mov/directstream.php?video_id=${id}&tmdb=1&s=${SE()}&e=${EP()}`),
-    vip(9, `https://vidsrc.cc/v2/embed/movie/${id}`, () => `https://vidsrc.cc/v2/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(10, `https://vidlink.pro/movie/${id}`, () => `https://vidlink.pro/tv/${id}/${SE()}/${EP()}`),
-    vip(11, `https://autoembed.co/movie/tmdb/${id}`, () => `https://autoembed.co/tv/tmdb/${id}-${SE()}-${EP()}`),
-    vip(12, `https://vidfast.pro/embed/movie/${id}`, () => `https://vidfast.pro/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(13, `https://111movies.com/embed/movie/${id}`, () => `https://111movies.com/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(14, `https://vidora.su/embed/movie/${id}`, () => `https://vidora.su/embed/tv/${id}/${SE()}/${EP()}`),
-    vip(15, `https://embed.smashystream.com/playere.php?tmdb=${id}`, () => `https://embed.smashystream.com/playere.php?tmdb=${id}&season=${SE()}&episode=${EP()}`),
-    { name: "Internet Archive (Free)", archive: true, url: () => archiveEmbed(item, isMovie) }
-  ];
-  const NV = SERVERS.length - 1; let autoTried = 0;
-  let cur = 0;
-  $("servers").innerHTML = SERVERS.map((s, i) => `<button class="server ${i === 0 ? "active" : ""}" data-idx="${i}">${s.name}</button>`).join("") + `<button class="server auto-next" data-auto="1">⚡ Auto-Next</button>`;
-  const syncSrv = () => document.querySelectorAll(".server[data-idx]").forEach(b => b.classList.toggle("active", +b.dataset.idx === cur));
-  const hi = document.querySelector('.audio-btn[data-lang="hindi"]'); if (hi) hi.textContent = "🇮🇳 Hindi Dubbed (VIP)";
-
   const iframe = $("videoIframe"), area = $("playerArea");
-  iframe.setAttribute("referrerpolicy", "no-referrer");
-  area.style.position = "relative";
-  if (!$("mgBadge")) { const b = document.createElement("div"); b.id = "mgBadge"; b.innerHTML = "Created by " + mgTag(true); area.appendChild(b); mgInit(); }
-  let tok = 0, ctl = null;
-  async function load(quick) {
-    const my = ++tok;
-    if (ctl) ctl.kill();
-    const c = ctl = playPlayerIntro(item, area, quick === true);
-    const useLang = currentLanguage === "hindi" && !SERVERS[cur].archive;
-    $("audioNotice").textContent = useLang ? "Hindi audio prioritized (" + SERVERS[cur].name + ")." : "Original audio (" + SERVERS[cur].name + ")";
-    iframe.onload = null; iframe.removeAttribute("srcdoc"); iframe.src = "about:blank";
-    let res; try { res = await SERVERS[cur].url(); } catch (e) { res = null; }
-    if (my !== tok) return;
-    let done = false;
-    const fin = () => { if (done || my !== tok) return; done = true; setTimeout(() => c.release(), 1500); armNext(item); };
-    setTimeout(fin, 20000);
-    if (!SERVERS[cur].archive) setTimeout(() => { if (done || my !== tok || autoTried >= 5) return; autoTried++; cur = (cur + 1) % NV; syncSrv(); toast("⚡ " + SERVERS[cur].name + " is being tried"); load(true); }, 9000);
-    setTimeout(() => {
-      if (my !== tok) return;
-      if (res && res.html) { iframe.srcdoc = res.html; setTimeout(fin, 400); return; }
-      if (!res) { fin(); return; }
-      iframe.onload = fin;
-      iframe.src = useLang ? res + (res.includes("?") ? "&audio=hi" : "?audio=hi") : res;
-    }, 80);
+  iframe.onload = null;
+  iframe.removeAttribute("srcdoc");
+  iframe.src = "about:blank";
+  $("servers").innerHTML = "";
+  document.querySelectorAll(".audio-btn").forEach(b => { b.disabled = true; });
+  $("audioNotice").textContent = "Audio and server selection are controlled by Push2Play.";
+  const old = $("push2playOpen"); if (old) old.remove();
+  const link = document.createElement("a");
+  link.id = "push2playOpen";
+  link.className = "outline-btn";
+  link.href = page || "https://push2play.st/";
+  link.target = "_blank"; link.rel = "noopener noreferrer";
+  link.textContent = page ? "Open watch page on Push2Play" : "Browse Push2Play";
+  area.insertAdjacentElement("afterend", link);
+  if (!page) {
+    $("audioNotice").textContent = "No verified Push2Play watch page is mapped for this title.";
+    return;
   }
-  // The SUIII + MG1SHWE intro starts on Play and loops until the server loads
-  $("audioNotice").innerHTML = '<span class="dalli-loading" style="font-size:1.1rem;">👑 DALLI💕 Starting…</span>';
-  { const q = skipIntro; skipIntro = false; load(q); }
+  $("servers").innerHTML = '<button class="server active" type="button">Push2Play</button>';
+  $("audioNotice").textContent = "Loading the external watch page. If embedding is blocked, open it on Push2Play.";
+  iframe.src = page;
 
-  document.querySelectorAll(".audio-btn").forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll(".audio-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      currentLanguage = btn.dataset.lang;
-      load();
-    };
-  });
-  document.querySelectorAll(".server").forEach(btn => {
-    btn.onclick = () => {
-      autoTried = 0;
-      if (btn.dataset.auto) { cur = SERVERS[cur].archive ? 0 : (cur + 1) % NV; syncSrv(); load(); return; }
-      cur = +btn.dataset.idx; syncSrv(); load();
-    };
-  });
 }
 
 $("tabs").onclick = (e) => {
