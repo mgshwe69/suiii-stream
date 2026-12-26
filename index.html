@@ -2058,7 +2058,7 @@ async function openDetails(item) {
       <div class="servers" id="servers"></div>
 
       <div id="playerArea">
-        <iframe id="videoIframe" class="player-frame" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+        <iframe id="videoIframe" class="player-frame" allowfullscreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
       </div>
       <div class="notice" id="audioNotice">Note: Original Audio active for instant 100% server compatibility.</div>
     </div>
@@ -2271,7 +2271,12 @@ function playPlayerIntro(item, area, quick) {
 }
 // Documented third-party embed URL templates. Playback availability is not guaranteed.
 const embedProviders = [
-  {name:"VidRift", url:(t,id,s,e)=>`https://embed.vidrift.net/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VidRock", url:(t,id,s,e)=>`https://vidrock.net/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"Rive Stream", url:(t,id,s,e)=>`https://www.rivestream.app/embed?type=${t}&id=${id}${t==="tv"?`&season=${s}&episode=${e}`:""}`},
+  {name:"BingeAPI", url:(t,id,s,e)=>`https://bingeapi.st/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VidSrc IO", url:(t,id,s,e)=>`https://vidsrc.io/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+
+  {name:"VidRift", url:(t,id,s,e)=>`https://embed.vidrift.net/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}?fs=parent&mobileSheets=fullscreen`},
   {name:"VidLink", url:(t,id,s,e)=>`https://vidlink.pro/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
   {name:"VidFast", url:(t,id,s,e)=>`https://player.vidfast.vc/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
   {name:"VidCore", url:(t,id,s,e)=>`https://vidcore.org/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
@@ -2298,6 +2303,11 @@ function renderServers(item) {
   }
   const link=document.createElement("a"); link.id="push2playOpen"; link.className="outline-btn";
   link.target="_blank"; link.rel="noopener noreferrer"; area.insertAdjacentElement("afterend",link);
+  const priorFs=document.getElementById("suiiFsButton"); if(priorFs) priorFs.remove();
+  const fsButton=document.createElement("button"); fsButton.id="suiiFsButton";
+  fsButton.type="button"; fsButton.className="outline-btn"; fsButton.textContent="⛶ Full screen";
+  fsButton.style.margin="8px"; area.insertAdjacentElement("afterend",fsButton);
+  fsButton.onclick=()=>window.suiiFullscreen(area);
   const buttons=[];
   function select(i){
     const url=embedProviders[i].url(type,id,season,episode);
@@ -3719,5 +3729,44 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 
 </script>
+
+<!-- SUIII fullscreen and creator link enhancements -->
+<style>
+#playerArea:fullscreen, #playerArea:-webkit-full-screen {width:100vw!important;height:100vh!important;background:#000;display:flex;align-items:center;justify-content:center;}
+#playerArea:fullscreen iframe, #playerArea:-webkit-full-screen iframe {width:100%!important;height:100%!important;aspect-ratio:auto!important;border:0;}
+#playerArea.suii-fill {position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:2147483000!important;background:#000;}
+#playerArea.suii-fill iframe {width:100%!important;height:100%!important;aspect-ratio:auto!important;}
+.suii-fs-exit {position:absolute;top:8px;right:8px;z-index:2147483001;background:#222;color:white;border:1px solid #777;border-radius:12px;padding:8px;cursor:pointer;}
+</style>
+<script>
+(function(){
+let active=null, locked=false, exitButton=null;
+function tell(on){const f=document.getElementById('videoIframe'); if(f&&f.contentWindow) f.contentWindow.postMessage({type:'vidrift:fullscreen-state',on},'https://embed.vidrift.net');}
+function unlock(){if(locked){try{screen.orientation.unlock();}catch(e){} locked=false;}}
+function clean(){if(active)active.classList.remove('suii-fill');if(exitButton){exitButton.remove();exitButton=null;} active=null;unlock();tell(false);}
+async function enter(el){
+ if(!el)return;
+ if(document.fullscreenElement||document.webkitFullscreenElement){try{if(document.exitFullscreen)await document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();}catch(e){}return;}
+ if(active===el){clean();return;}
+ active=el;
+ try{if(el.requestFullscreen)await el.requestFullscreen();else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();else throw Error('unsupported');
+ if(screen.orientation&&screen.orientation.lock){try{await screen.orientation.lock('landscape');locked=true;}catch(e){}}
+ tell(true);
+ }catch(e){el.classList.add('suii-fill');exitButton=document.createElement('button');exitButton.className='suii-fs-exit';exitButton.textContent='✕ Exit fullscreen';exitButton.onclick=clean;el.appendChild(exitButton);tell(true);}
+}
+window.suiiFullscreen=enter;
+function changed(){if(document.fullscreenElement||document.webkitFullscreenElement){tell(true);}else if(active&&!active.classList.contains('suii-fill'))clean();}
+document.addEventListener('fullscreenchange',changed);document.addEventListener('webkitfullscreenchange',changed);
+window.addEventListener('message',function(e){const f=document.getElementById('videoIframe');if(!f||e.source!==f.contentWindow||e.origin!=='https://embed.vidrift.net'||!e.data||e.data.type!=='vidrift:fullscreen')return;
+ const el=document.getElementById('playerArea');if(!el)return;
+ if(e.data.fill){el.classList.toggle('suii-fill',!!e.data.on);active=e.data.on?el:null;tell(!!e.data.on);return;}
+ if(e.data.on){if(!document.fullscreenElement&&!document.webkitFullscreenElement)enter(el);}else if(active===el)enter(el);
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&active&&active.classList.contains('suii-fill'))clean();});
+// Native video elements (including sports) can use the same user-initiated fullscreen path.
+document.addEventListener('click',function(e){const a=e.target.closest('a');if(a&&a.href==='https://t.me/MG1SHWE'){a.target='_blank';a.rel='noopener noreferrer';}},true);
+})();
+</script>
+
 </body>
 </html>
