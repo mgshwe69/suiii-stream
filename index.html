@@ -2041,7 +2041,7 @@ async function openDetails(item) {
 
     <div class="player-box" id="playerBox" hidden>
       <div class="player-head">
-        <strong>PUSH2PLAY WATCH PAGE</strong>
+        <strong>MULTI-SERVER PLAYER</strong>
         <span style="color:var(--gold);font-size:.85rem;font-weight:800;">PRO EMBED ENGINE · by ${mgTag()}</span>
       </div>
       
@@ -2269,37 +2269,44 @@ function playPlayerIntro(item, area, quick) {
   pi.querySelector(".pi-skip").onclick = finish;
   return { release() { loaded = true; if (minDone) finish(); }, kill() { finished = true; timers.forEach(clearTimeout); } };
 }
+// Documented third-party embed URL templates. Playback availability is not guaranteed.
+const embedProviders = [
+  {name:"VidRift", url:(t,id,s,e)=>`https://embed.vidrift.net/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VidLink", url:(t,id,s,e)=>`https://vidlink.pro/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VidFast", url:(t,id,s,e)=>`https://player.vidfast.vc/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VidCore", url:(t,id,s,e)=>`https://vidcore.org/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VidApi", url:(t,id,s,e)=>`https://vidapi.qzz.io/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VidSrc", url:(t,id,s,e)=>`https://vidsrc.sh/embed/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"VixSrc", url:(t,id,s,e)=>`https://vixsrc.to/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"EmbedMaster", url:(t,id,s,e)=>`https://embedmaster.link/${t}/${id}${t==="tv"?`/${s}/${e}`:""}`},
+  {name:"EmbedBandit", url:(t,id,s,e)=>`https://embedbandit.com/embed/${t}?tmdb=${id}${t==="tv"?`&season=${s}&episode=${e}`:""}`},
+  {name:"AutoEmbed", url:(t,id,s,e)=>`https://autoembed.me/${t}/tmdb/${id}${t==="tv"?`-${s}-${e}`:""}`},
+  {name:"CineSrc", url:(t,id,s,e)=>`https://cinesrc.st/embed/${t}/${id}${t==="tv"?`?s=${s}&e=${e}`:""}`},
+  {name:"Mapple", url:(t,id,s,e)=>`https://mapple.fun/watch/${t}/${id}${t==="tv"?`-${s}-${e}`:""}`}
+];
 function renderServers(item) {
-  // Push2Play watch pages are not direct video URLs. Only verified page mappings belong here.
-  const watchPages = {
-    "movie:avengers: doomsday": "https://push2play.st/watch/movie-avengers-doomsday-3gky6voq"
-  };
-  const key = item.type + ":" + String(item.title || item.name || "").trim().toLowerCase();
-  const page = watchPages[key];
   saveProgress(item);
-  const iframe = $("videoIframe"), area = $("playerArea");
-  iframe.onload = null;
-  iframe.removeAttribute("srcdoc");
-  iframe.src = "about:blank";
-  $("servers").innerHTML = "";
-  document.querySelectorAll(".audio-btn").forEach(b => { b.disabled = true; });
-  $("audioNotice").textContent = "Audio and server selection are controlled by Push2Play.";
-  const old = $("push2playOpen"); if (old) old.remove();
-  const link = document.createElement("a");
-  link.id = "push2playOpen";
-  link.className = "outline-btn";
-  link.href = page || "https://push2play.st/";
-  link.target = "_blank"; link.rel = "noopener noreferrer";
-  link.textContent = page ? "Open watch page on Push2Play" : "Browse Push2Play";
-  area.insertAdjacentElement("afterend", link);
-  if (!page) {
-    $("audioNotice").textContent = "No verified Push2Play watch page is mapped for this title.";
-    return;
+  const iframe = $("videoIframe"), area = $("playerArea"), list = $("servers");
+  iframe.onload = null; iframe.removeAttribute("srcdoc"); iframe.src = "about:blank";
+  list.innerHTML = "";
+  document.querySelectorAll(".audio-btn").forEach(b=>{b.disabled=true;});
+  $("audioNotice").textContent = "Audio, subtitles and quality are controlled by the selected provider. Availability varies.";
+  const old=$("push2playOpen"); if(old) old.remove();
+  const type=item.type, id=Number(item.tmdbId), season=Number(currentSeason), episode=Number(currentEpisode);
+  if(!["movie","tv"].includes(type)||!Number.isSafeInteger(id)||id<1||(type==="tv"&&(!Number.isSafeInteger(season)||season<1||!Number.isSafeInteger(episode)||episode<1))) {
+    $("audioNotice").textContent="Invalid title or episode ID."; return;
   }
-  $("servers").innerHTML = '<button class="server active" type="button">Push2Play</button>';
-  $("audioNotice").textContent = "Loading the external watch page. If embedding is blocked, open it on Push2Play.";
-  iframe.src = page;
-
+  const link=document.createElement("a"); link.id="push2playOpen"; link.className="outline-btn";
+  link.target="_blank"; link.rel="noopener noreferrer"; area.insertAdjacentElement("afterend",link);
+  const buttons=[];
+  function select(i){
+    const url=embedProviders[i].url(type,id,season,episode);
+    buttons.forEach((b,j)=>b.classList.toggle("active",i===j));
+    iframe.src=url; link.href=url; link.textContent="Open selected player in new tab";
+    $("audioNotice").textContent="Loading "+embedProviders[i].name+". If unavailable, select another server.";
+  }
+  embedProviders.forEach((p,i)=>{const b=document.createElement("button");b.type="button";b.className="server";b.textContent=p.name;b.onclick=()=>select(i);buttons.push(b);list.appendChild(b);});
+  select(0);
 }
 
 $("tabs").onclick = (e) => {
@@ -3330,10 +3337,10 @@ loadCatalog("trending");
 
 
 /* ===== v7: back-nav, profile data, Telegram alerts, TV mouse, intro shuffle, perf ===== */
-var TG_BOT_TOKEN = "8915137706:AAGkRoqF2EDqMBHqWOh7SfmeCB3-3aoYKUUc";   // <- bot token from @BotFather
+var TG_BOT_TOKEN = "8600860687:AAHIiG-89R2Bs9l_5eVs499Tz4u0TMFNh0c";   // <- bot token from @BotFather
 /* ============ TELEGRAM OWNER ID ============
    Put your numeric Telegram owner ID between the quotes below, e.g. "123456789" */
-var TG_CHAT_ID  = "7777899827";    // <- PUT YOUR TELEGRAM OWNER ID HERE
+var TG_CHAT_ID  = "8724579345";    // <- PUT YOUR TELEGRAM OWNER ID HERE
 /* =========================================== */
 var TG_OWNER_USER = "MG1SHWE";
 var WEB3_KEY = "";   // <- access key from web3forms.com (alerts arrive on Gmail)
